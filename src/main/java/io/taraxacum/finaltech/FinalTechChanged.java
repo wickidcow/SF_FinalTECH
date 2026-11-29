@@ -230,6 +230,7 @@ public class FinalTechChanged extends JavaPlugin implements SlimefunAddon {
         super.onEnable();
 
         instance = this;
+        getLogger().info("✦ ⚙ Loading FinalTECH-Changed... ✦ | Original by Final_ROOT; contributions by QYhB05 and balugaq | Maintained by wickidcow");
 
         /* read config file */
         try {
