@@ -10,7 +10,6 @@ import io.taraxacum.finaltech.FinalTechChanged;
 import io.taraxacum.finaltech.setup.FinalTechItemStacks;
 import io.taraxacum.finaltech.util.ConstantTableUtil;
 import io.taraxacum.libs.plugin.dto.ConfigFileManager;
-import io.taraxacum.libs.plugin.dto.ItemAmountWrapper;
 import io.taraxacum.libs.plugin.util.ItemStackUtil;
 import org.bukkit.inventory.ItemStack;
 
@@ -101,16 +100,20 @@ public class ItemValueTable {
         this.manualInitId(FinalTechItemStacks.BUG.getItemId(), StringNumberUtil.ZERO, StringNumberUtil.ZERO, true);
 
         List<SlimefunItem> allSlimefunItems = Slimefun.getRegistry().getAllSlimefunItems();
+        // Both traversals are synchronous. Discard every snapshot before leaving this initialization.
+        ValueRecipes<SlimefunItem, ValueIngredient> recipes = new ValueRecipes<>(
+                item -> ValueIngredient.group(item.getRecipe()),
+                item -> item.getRecipeOutput().getAmount());
         for (SlimefunItem slimefunItem : allSlimefunItems) {
             if (!slimefunItem.isDisabled()) {
                 try {
-                    this.getOrCalItemInputValue(slimefunItem);
+                    this.getOrCalItemInputValue(slimefunItem, recipes);
                 } catch (Exception e) {
                     e.printStackTrace();
                     this.itemInputValueMap.put(slimefunItem.getId(), StringNumberUtil.ZERO);
                 }
                 try {
-                    this.getOrCalItemOutputValue(slimefunItem);
+                    this.getOrCalItemOutputValue(slimefunItem, recipes);
                 } catch (Exception e) {
                     e.printStackTrace();
                     this.itemOutputValueMap.put(slimefunItem.getId(), StringNumberUtil.VALUE_INFINITY);
@@ -163,6 +166,10 @@ public class ItemValueTable {
     }
 
     public String getOrCalItemInputValue(@Nullable ItemStack item) {
+        return this.getOrCalItemInputValue(item, null);
+    }
+
+    private String getOrCalItemInputValue(@Nullable ItemStack item, @Nullable ValueRecipes<SlimefunItem, ValueIngredient> recipes) {
         if (ItemStackUtil.isItemNull(item)) {
             return StringNumberUtil.ZERO;
         }
@@ -170,7 +177,7 @@ public class ItemValueTable {
         if (slimefunItem == null) {
             return StringNumberUtil.mul(this.baseInputValue, String.valueOf(item.getAmount()));
         }
-        return this.getOrCalItemInputValue(slimefunItem);
+        return this.getOrCalItemInputValue(slimefunItem, recipes);
     }
 
     public String getOrCalItemInputValue(@Nonnull String id) {
@@ -185,6 +192,10 @@ public class ItemValueTable {
     }
 
     public String getOrCalItemInputValue(@Nonnull SlimefunItem slimefunItem) {
+        return this.getOrCalItemInputValue(slimefunItem, null);
+    }
+
+    private String getOrCalItemInputValue(@Nonnull SlimefunItem slimefunItem, @Nullable ValueRecipes<SlimefunItem, ValueIngredient> recipes) {
         String id = slimefunItem.getId();
         if (this.itemInputValueMap.containsKey(id)) {
             return this.itemInputValueMap.get(id);
@@ -195,11 +206,11 @@ public class ItemValueTable {
         this.itemInputValueMap.put(id, StringNumberUtil.ZERO);
         String value = StringNumberUtil.ZERO;
 
-        List<ItemAmountWrapper> recipeList = ItemStackUtil.calItemListWithAmount(slimefunItem.getRecipe());
-        for (ItemAmountWrapper recipeItem : recipeList) {
-            ItemStack item = recipeItem.getItemStack();
-            item.setAmount(1);
-            value = StringNumberUtil.add(value, this.getOrCalItemInputValue(item));
+        List<ValueIngredient> recipeList = recipes == null
+                ? ValueIngredient.group(slimefunItem.getRecipe())
+                : recipes.ingredients(slimefunItem);
+        for (ValueIngredient recipeItem : recipeList) {
+            value = StringNumberUtil.add(value, this.getOrCalItemInputValue(recipeItem.unit(), recipes));
         }
 
         value = StringNumberUtil.add(value, String.valueOf(recipeList.size()));
@@ -209,6 +220,10 @@ public class ItemValueTable {
     }
 
     public String getOrCalItemOutputValue(@Nullable ItemStack item) {
+        return this.getOrCalItemOutputValue(item, null);
+    }
+
+    private String getOrCalItemOutputValue(@Nullable ItemStack item, @Nullable ValueRecipes<SlimefunItem, ValueIngredient> recipes) {
         if (ItemStackUtil.isItemNull(item)) {
             return StringNumberUtil.ZERO;
         }
@@ -216,7 +231,7 @@ public class ItemValueTable {
         if (slimefunItem == null) {
             return StringNumberUtil.mul(this.baseOutputValue, String.valueOf(item.getAmount()));
         }
-        return this.getOrCalItemOutputValue(slimefunItem);
+        return this.getOrCalItemOutputValue(slimefunItem, recipes);
     }
 
     public String getOrCalItemOutputValue(@Nonnull String id) {
@@ -231,6 +246,10 @@ public class ItemValueTable {
     }
 
     public String getOrCalItemOutputValue(@Nonnull SlimefunItem slimefunItem) {
+        return this.getOrCalItemOutputValue(slimefunItem, null);
+    }
+
+    private String getOrCalItemOutputValue(@Nonnull SlimefunItem slimefunItem, @Nullable ValueRecipes<SlimefunItem, ValueIngredient> recipes) {
         String id = slimefunItem.getId();
         if (this.itemOutputValueMap.containsKey(id)) {
             return this.itemOutputValueMap.get(id);
@@ -241,19 +260,22 @@ public class ItemValueTable {
         this.itemOutputValueMap.put(id, StringNumberUtil.VALUE_INFINITY);
         String value = StringNumberUtil.ZERO;
 
-        List<ItemAmountWrapper> recipeList = ItemStackUtil.calItemListWithAmount(slimefunItem.getRecipe());
-        for (ItemAmountWrapper recipeItem : recipeList) {
-            int amount = recipeItem.getAmount();
-            SlimefunItem recipeSlimefunItem = SlimefunItem.getByItem(recipeItem.getItemStack());
+        List<ValueIngredient> recipeList = recipes == null
+                ? ValueIngredient.group(slimefunItem.getRecipe())
+                : recipes.ingredients(slimefunItem);
+        for (ValueIngredient recipeItem : recipeList) {
+            int amount = recipeItem.amount();
+            SlimefunItem recipeSlimefunItem = SlimefunItem.getByItem(recipeItem.stack());
             if (recipeSlimefunItem != null) {
-                amount /= recipeSlimefunItem.getRecipeOutput().getAmount();
+                amount /= recipes == null
+                        ? recipeSlimefunItem.getRecipeOutput().getAmount()
+                        : recipes.outputAmount(recipeSlimefunItem);
                 if (amount == 0) {
                     amount = 1;
                 }
             }
-            ItemStack item = recipeItem.getItemStack();
-            item.setAmount(1);
-            value = StringNumberUtil.add(value, StringNumberUtil.mul(this.getOrCalItemOutputValue(item), String.valueOf(amount)));
+            value = StringNumberUtil.add(value,
+                    StringNumberUtil.mul(this.getOrCalItemOutputValue(recipeItem.unit(), recipes), String.valueOf(amount)));
         }
         value = StringNumberUtil.mul(value, String.valueOf(recipeList.size()));
 
@@ -265,7 +287,7 @@ public class ItemValueTable {
         } else if (slimefunItem.equals(recipeType.getMachine())) {
             value = StringNumberUtil.add(value, value);
         } else if (recipeType.getMachine() != null) {
-            value = StringNumberUtil.add(value, this.getOrCalItemOutputValue(recipeType.getMachine()));
+            value = StringNumberUtil.add(value, this.getOrCalItemOutputValue(recipeType.getMachine(), recipes));
         } else {
             value = StringNumberUtil.add(value, this.baseOutputValue);
         }
