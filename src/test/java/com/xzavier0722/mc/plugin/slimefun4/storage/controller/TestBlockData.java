@@ -16,6 +16,12 @@ public final class TestBlockData extends SlimefunBlockData {
         setIsDataLoaded(true);
     }
 
+    // In this in-memory fixture the loaded test record is its own current owner.
+    // Legacy 4.1.86 checks ownership through the live database. Older baselines lack this hook.
+    protected boolean canMutateData() {
+        return isDataLoaded();
+    }
+
     private static World world() {
         return (World) Proxy.newProxyInstance(World.class.getClassLoader(), new Class<?>[] { World.class },
                 (proxy, method, args) -> {

@@ -1,0 +1,84 @@
+package io.taraxacum.libs.slimefun.dto;
+
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
+import io.taraxacum.libs.plugin.dto.ItemWrapper;
+import io.taraxacum.libs.plugin.util.ItemStackUtil;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** One recipe group, used only for read-only value lookups during initialization. */
+final class ValueIngredient {
+    private final ItemStack stack;
+    private final boolean borrowed;
+    private ItemWrapper comparison;
+    private Boolean repeatedMatch;
+    private ItemStack unit;
+    private int amount;
+
+    private ValueIngredient(ItemStack source) {
+        // Legacy resolves a SlimefunItemStack directly by ID. Its clone reapplies
+        // textures and lore, which we only need when comparing distinct templates.
+        // Preserve custom clone behavior for subclasses and wrapped stacks.
+        borrowed = source.getClass() == SlimefunItemStack.class;
+        stack = borrowed ? source : ItemStackUtil.cloneItem(source);
+        amount = stack.getAmount();
+    }
+
+    static List<ValueIngredient> group(ItemStack[] recipe) {
+        List<ValueIngredient> result = new ArrayList<>(recipe.length);
+        slots:
+        for (ItemStack source : recipe) {
+            if (ItemStackUtil.isItemNull(source)) {
+                continue;
+            }
+            ValueIngredient next = new ValueIngredient(source);
+            for (ValueIngredient previous : result) {
+                if (next.matches(previous)) {
+                    previous.amount += source.getAmount();
+                    continue slots;
+                }
+            }
+            result.add(next);
+        }
+        return result;
+    }
+
+    private boolean matches(ValueIngredient other) {
+        if (borrowed && stack == other.stack) {
+            // Cloning the very same concrete template twice gives identical text.
+            // Its container can still fail the string-only comparison, even against
+            // itself. Do not use isItemSimilar(wrapper, wrapper), which skips that check.
+            if (other.repeatedMatch == null) {
+                var meta = other.comparison().getItemMeta();
+                other.repeatedMatch = meta == null || ItemStackUtil.isContainerSame(meta, meta);
+            }
+            return other.repeatedMatch;
+        }
+        return stack.getType() == other.stack.getType()
+                && ItemStackUtil.isItemSimilar(comparison(), other.comparison());
+    }
+
+    private ItemWrapper comparison() {
+        if (comparison == null) {
+            comparison = new ItemWrapper(borrowed ? ItemStackUtil.cloneItem(stack) : stack);
+        }
+        return comparison;
+    }
+
+    int amount() {
+        return amount;
+    }
+
+    ItemStack stack() {
+        return stack;
+    }
+
+    ItemStack unit() {
+        if (unit == null) {
+            unit = stack.getAmount() == 1 ? stack : ItemStackUtil.cloneItem(stack, 1);
+        }
+        return unit;
+    }
+}
