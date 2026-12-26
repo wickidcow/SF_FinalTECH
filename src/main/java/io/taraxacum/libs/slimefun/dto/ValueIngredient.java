@@ -1,9 +1,11 @@
 package io.taraxacum.libs.slimefun.dto;
 
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
+import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.taraxacum.libs.plugin.dto.ItemWrapper;
 import io.taraxacum.libs.plugin.util.ItemStackUtil;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,18 +48,44 @@ final class ValueIngredient {
     }
 
     private boolean matches(ValueIngredient other) {
-        if (borrowed && stack == other.stack) {
-            // Cloning the very same concrete template twice gives identical text.
-            // Its container can still fail the string-only comparison, even against
-            // itself. Do not use isItemSimilar(wrapper, wrapper), which skips that check.
-            if (other.repeatedMatch == null) {
-                var meta = other.comparison().getItemMeta();
-                other.repeatedMatch = meta == null || ItemStackUtil.isContainerSame(meta, meta);
-            }
-            return other.repeatedMatch;
+        if (stack.getType() != other.stack.getType()) {
+            return false;
         }
-        return stack.getType() == other.stack.getType()
-                && ItemStackUtil.isItemSimilar(comparison(), other.comparison());
+        if (borrowed && other.borrowed) {
+            // A concrete Legacy clone retains or restores its own persistent ID.
+            // Different IDs cannot pass the full container comparison. Equal IDs
+            // alone say nothing about lore, other keys or custom stack behavior.
+            var definition = (SlimefunItemStack) stack;
+            if (!definition.getItemId().equals(((SlimefunItemStack) other.stack).getItemId())) {
+                return false;
+            }
+            if (stack == other.stack) {
+                if (other.repeatedMatch == null) {
+                    other.repeatedMatch = other.matchesItself(definition);
+                }
+                return other.repeatedMatch;
+            }
+        }
+        return ItemStackUtil.isItemSimilar(comparison(), other.comparison());
+    }
+
+    private boolean matchesItself(SlimefunItemStack definition) {
+        // Two copies of this very same definition have identical text. Check the
+        // string-only container rule without rebuilding the skull profile.
+        var data = definition.getPersistentDataContainer();
+        var idKey = Slimefun.getItemDataService().getKey();
+        if (data.has(idKey, PersistentDataType.STRING)
+                && definition.getItemId().equals(data.get(idKey, PersistentDataType.STRING))) {
+            for (var key : data.getKeys()) {
+                if (!data.has(key, PersistentDataType.STRING)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        // Stale definitions need Legacy's normal ID repair on a detached copy.
+        var meta = comparison().getItemMeta();
+        return meta == null || ItemStackUtil.isContainerSame(meta, meta);
     }
 
     private ItemWrapper comparison() {
