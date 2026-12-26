@@ -299,73 +299,39 @@ public final class ItemStackUtil {
      */
     @Nonnull
     public static List<ItemStack> calMergeItems(@Nonnull List<ItemStack> itemList) {
-        List<ItemWrapper> itemWrapperList = new ArrayList<>(itemList.size());
-        ItemWrapper itemWrapper = new ItemWrapper();
-        int amount;
+        List<ItemStack> merged = new ArrayList<>(itemList.size());
         for (ItemStack item : itemList) {
-            if (ItemStackUtil.isItemNull(item)) {
+            if (isItemNull(item)) {
                 continue;
             }
-            itemWrapper.newWrap(item);
-            amount = item.getAmount();
-            for (ItemWrapper resultItem : itemWrapperList) {
-                ItemStack itemStack = resultItem.getItemStack();
-                if (itemStack.getAmount() >= itemStack.getMaxStackSize()) {
+            int remaining = item.getAmount();
+            for (ItemStack result : merged) {
+                // Paper compares the full components without unpacking ItemMeta for every
+                // recipe slot. Equal display text alone must not merge different contents.
+                if (result.getType() != item.getType()) {
                     continue;
                 }
-                if (ItemStackUtil.isItemSimilar(itemWrapper, resultItem)) {
-                    int count = Math.min(amount, itemStack.getMaxStackSize() - itemStack.getAmount());
-                    itemStack.setAmount(itemStack.getAmount() + count);
-                    amount -= count;
-                    if (amount == 0) {
+                int room = result.getMaxStackSize() - result.getAmount();
+                if (room > 0 && result.isSimilar(item)) {
+                    int moved = Math.min(remaining, room);
+                    result.setAmount(result.getAmount() + moved);
+                    remaining -= moved;
+                    if (remaining == 0) {
                         break;
                     }
                 }
             }
-            if (amount != 0) {
-                ItemStack itemstack = ItemStackUtil.cloneItem(item);
-                itemstack.setAmount(amount);
-                itemWrapperList.add(new ItemWrapper(itemstack, itemWrapper.getItemMeta()));
+            if (remaining != 0) {
+                merged.add(cloneItem(item, remaining));
             }
         }
-        return ItemWrapper.getItemList(itemWrapperList);
+        return merged;
     }
 
-    /**
-     * Merge item to a new Array.
-     */
+    /** Merge recipe slots into independent stacks in encounter order. */
     @Nonnull
     public static ItemStack[] calMergeItems(@Nonnull ItemStack[] items) {
-        List<ItemWrapper> itemWrapperList = new ArrayList<>(items.length);
-        ItemWrapper itemWrapper = new ItemWrapper();
-        int amount;
-        for (ItemStack item : items) {
-            if (ItemStackUtil.isItemNull(item)) {
-                continue;
-            }
-            itemWrapper.newWrap(item);
-            amount = item.getAmount();
-            for (ItemWrapper resultItem : itemWrapperList) {
-                ItemStack itemStack = resultItem.getItemStack();
-                if (itemStack.getAmount() >= itemStack.getMaxStackSize()) {
-                    continue;
-                }
-                if (ItemStackUtil.isItemSimilar(itemWrapper, resultItem)) {
-                    int count = Math.min(amount, itemStack.getMaxStackSize() - itemStack.getAmount());
-                    itemStack.setAmount(itemStack.getAmount() + count);
-                    amount -= count;
-                    if (amount == 0) {
-                        break;
-                    }
-                }
-            }
-            if (amount != 0) {
-                ItemStack itemstack = ItemStackUtil.cloneItem(item);
-                itemstack.setAmount(amount);
-                itemWrapperList.add(new ItemWrapper(itemstack, itemWrapper.getItemMeta()));
-            }
-        }
-        return ItemWrapper.getItemArray(itemWrapperList);
+        return calMergeItems(Arrays.asList(items)).toArray(ItemStack[]::new);
     }
 
     /**

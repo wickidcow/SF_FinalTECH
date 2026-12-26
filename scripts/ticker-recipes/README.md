@@ -5,6 +5,10 @@ rendered the guide for every ticking machine during startup. Each match could
 rewrite the validation seed in config.yml. This probe checks that the original
 ingredient still verifies, the guide still displays a valid Bug, the seed stays
 the same and the normal storage unit gets its default ticker adjustment.
+It also checks the list and array recipe helpers before and after startup.
+Two ordinary stacks must fill one slot and leave the correct remainder.
+An unbreakable variant must keep its own slot, and changes to the results
+must leave all source stacks intact.
 
 1. Use an empty, whitelisted Paper test server bound to `127.0.0.1`. Use default
    FinalTECH settings, including delayed ticker registration. Use a disposable
@@ -14,7 +18,8 @@ the same and the normal storage unit gets its default ticker adjustment.
    run `bash scripts/ticker-recipes/build.sh "$OUT" "$CLASSPATH"` using a new
    output directory.
 3. Install the probe JAR alongside both plugins. Start the server with
-   `-Dfinaltech.disposable=true`. Require `TICKER_RECIPES_PASS` after 100 ticks,
+   `-Dfinaltech.disposable=true`. Require `RECIPE_MERGE_PASS` at enable and
+   `RECIPE_MERGE_PASS` plus `TICKER_RECIPES_PASS` after 100 ticks,
    then stop cleanly and repeat with the same configuration. A missing marker
    or `TICKER_RECIPES_FAIL` requires investigation. Check that the saved seed
    also stays unchanged between restarts. Keep its value private.
