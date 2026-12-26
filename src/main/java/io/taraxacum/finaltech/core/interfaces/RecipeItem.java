@@ -105,7 +105,8 @@ public interface RecipeItem extends RecipeDisplayItem {
         List<ItemStack> outputList1 = new ArrayList<>(output.length);
         List<ItemStack> outputList2 = new ArrayList<>(output.length);
         for (ItemStack item : output) {
-            if (!ItemStackUtil.isItemNull(item) && !ItemStackUtil.isItemSimilar(item, new CustomItemStack(Material.BUCKET))) {
+            if (!ItemStackUtil.isItemNull(item) && (item.getType() != Material.BUCKET
+                    || !ItemStackUtil.isItemSimilar(item, new CustomItemStack(Material.BUCKET)))) {
                 outputList1.add(item);
             }
         }
