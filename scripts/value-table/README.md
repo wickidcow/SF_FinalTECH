@@ -7,7 +7,9 @@ and a fresh candidate table in the same JVM. It checks the complete input and
 output maps, the ordered lists of IDs grouped by output value, all original
 recipe stack amounts and two cases with the same template in three slots.
 The plain template must group to nine items. Adding an integer persistent
-key must leave the three groups separate.
+key must leave the three groups separate. The probe also checks that different
+IDs and extra string metadata stay separate and that a missing ID is repaired
+on detached copies while the original remains unchanged.
 
 The probe performs extra registry traversals on the server thread and reads
 private tables for comparison. **Never install it on a live server.** A test

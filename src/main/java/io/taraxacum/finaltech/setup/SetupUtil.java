@@ -2,7 +2,6 @@ package io.taraxacum.finaltech.setup;
 
 import io.github.thebusybiscuit.slimefun4.api.SlimefunAddon;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
-import io.github.thebusybiscuit.slimefun4.core.attributes.RecipeDisplayItem;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import io.taraxacum.common.util.StringUtil;
@@ -20,18 +19,14 @@ import io.taraxacum.libs.plugin.dto.LanguageManager;
 import io.taraxacum.libs.plugin.util.ItemStackUtil;
 import io.taraxacum.libs.plugin.util.LegacyTextCompat;
 import io.taraxacum.libs.plugin.util.TextUtil;
-import io.taraxacum.libs.slimefun.interfaces.SimpleValidItem;
 import io.taraxacum.libs.slimefun.util.ResearchUtil;
 import me.mrCookieSlime.Slimefun.Objects.handlers.BlockTicker;
 import org.bukkit.inventory.ItemFlag;
-import org.bukkit.inventory.ItemStack;
 
 import javax.annotation.Nonnull;
 import java.lang.reflect.Field;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.function.Function;
 
 /**
@@ -39,8 +34,6 @@ import java.util.function.Function;
  * @since 1.0
  */
 public final class SetupUtil {
-    private static final List<String> BELIEVABLE_PLUGIN_ID_LIST = new ArrayList<>();
-
     public static void setupLanguageManager(@Nonnull LanguageManager languageManager) {
         // Color normal
         languageManager.addFunction(new Function<>() {
@@ -899,6 +892,10 @@ public final class SetupUtil {
         setupCommand();
     }
 
+    /**
+     * Apply ticker settings without rendering guide recipes. A valid ingredient in a display
+     * (for example the Basic Logic Factory's Bug) is no reason to rotate the saved item seed.
+     */
     public static void registerBlockTicker() {
         SetupUtil.registerBlockTicker(0);
     }
@@ -915,15 +912,6 @@ public final class SetupUtil {
 
                     if (FinalTechChanged.debugMode()) {
                         blockTicker = BlockTickerUtil.getDebugModeBlockTicker(blockTicker, slimefunItem);
-                    }
-
-                    if (slimefunItem instanceof RecipeDisplayItem recipeDisplayItem) {
-                        for (ItemStack itemStack : recipeDisplayItem.getDisplayRecipes()) {
-                            SlimefunItem sfItem = SlimefunItem.getByItem(itemStack);
-                            if (sfItem instanceof SimpleValidItem simpleValidItem && !BELIEVABLE_PLUGIN_ID_LIST.contains(sfItem.getAddon().getName()) && simpleValidItem.verifyItem(itemStack)) {
-                                FinalTechChanged.getConfigManager().setValue(new Random().nextLong(Long.MAX_VALUE), "valid-item-seed");
-                            }
-                        }
                     }
 
                     if (configManager.containPath("tweak", "interval", "general", slimefunItem.getId())) {

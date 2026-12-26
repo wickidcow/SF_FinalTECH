@@ -53,6 +53,30 @@ public final class ValueProof extends JavaPlugin {
         if (!Integer.valueOf(9).equals(amount.invoke(combined.getFirst()))) {
             throw new IllegalStateException("Incorrect grouped amount");
         }
+        var different = new SlimefunItemStack("FINALTECH_OTHER_FIXTURE", new ItemStack(Material.STONE, 3));
+        var changed = (SlimefunItemStack) stack.clone();
+        var custom = changed.getItemMeta();
+        custom.getPersistentDataContainer().set(new NamespacedKey(this, "extra"), PersistentDataType.STRING, "keep");
+        changed.setItemMeta(custom);
+        var stale = (SlimefunItemStack) stack.clone();
+        var missing = stale.getItemMeta();
+        missing.getPersistentDataContainer().remove(Slimefun.getItemDataService().getKey());
+        stale.setItemMeta(missing);
+        ItemStack[] mixed = {stack, different, changed, stale, stale};
+        var groups = (List<?>) group.invoke(null, (Object) mixed);
+        if (ItemStackUtil.calItemListWithAmount(mixed).size() != 3 || groups.size() != 3
+                || !Integer.valueOf(9).equals(amount.invoke(groups.getFirst()))
+                || !Integer.valueOf(3).equals(amount.invoke(groups.get(1)))
+                || !Integer.valueOf(3).equals(amount.invoke(groups.get(2)))
+                || stale.getPersistentDataContainer().has(Slimefun.getItemDataService().getKey())) {
+            throw new IllegalStateException("Distinct IDs, extra metadata or detached ID repair changed");
+        }
+        ItemStack[] missingOnly = {stale, stale};
+        var repaired = (List<?>) group.invoke(null, (Object) missingOnly);
+        if (repaired.size() != 1 || !Integer.valueOf(6).equals(amount.invoke(repaired.getFirst()))
+                || stale.getPersistentDataContainer().has(Slimefun.getItemDataService().getKey())) {
+            throw new IllegalStateException("Repeated stale template changed");
+        }
         var key = new NamespacedKey(this, "integer");
         var metadata = stack.getItemMeta();
         metadata.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, 17);

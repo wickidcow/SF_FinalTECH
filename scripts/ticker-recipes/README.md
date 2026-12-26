@@ -1,0 +1,24 @@
+# Check ticker setup on a disposable server
+
+The Basic Logic Factory includes a valid Bug in its guide recipe. Older builds
+rendered the guide for every ticking machine during startup. Each match could
+rewrite the validation seed in config.yml. This probe checks that the original
+ingredient still verifies, the guide still displays a valid Bug, the seed stays
+the same and the normal storage unit gets its default ticker adjustment.
+
+1. Use an empty, whitelisted Paper test server bound to `127.0.0.1`. Use default
+   FinalTECH settings, including delayed ticker registration. Use a disposable
+   world and no production data.
+2. Build FinalTECH with the matching Legacy API. Include those two plugin JARs
+   and the server libraries on an absolute Java classpath. With JDK 21 or newer
+   run `bash scripts/ticker-recipes/build.sh "$OUT" "$CLASSPATH"` using a new
+   output directory.
+3. Install the probe JAR alongside both plugins. Start the server with
+   `-Dfinaltech.disposable=true`. Require `TICKER_RECIPES_PASS` after 100 ticks,
+   then stop cleanly and repeat with the same configuration. A missing marker
+   or `TICKER_RECIPES_FAIL` requires investigation. Check that the saved seed
+   also stays unchanged between restarts. Keep its value private.
+4. For performance measurements leave the probe out. Use the same addons,
+   settings, CPU limits and load timing for both builds. Compare the longest
+   tick during registration, watchdog traces and ordered ticker changes.
+   Check saved items and Doctor diagnostics separately.

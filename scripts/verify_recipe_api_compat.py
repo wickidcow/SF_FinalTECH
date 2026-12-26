@@ -10,9 +10,15 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit(message)
 
+setup = read("src/main/java/io/taraxacum/finaltech/setup/SetupUtil.java")
 recipe = read("src/main/java/io/taraxacum/finaltech/util/RecipeUtil.java")
 manual = read("src/main/java/io/taraxacum/finaltech/core/item/machine/manual/craft/ManualCraftingTable.java")
 compat = read("src/main/java/io/taraxacum/libs/slimefun/compat/LegacyRecipeApiCompat.java")
+
+require("getDisplayRecipes(" not in setup,
+        "Ticker setup must not render guide recipes")
+require('"valid-item-seed"' not in setup,
+        "Ticker setup must leave the saved item validation seed alone")
 
 require(".getInputMaterial()" not in recipe,
         "RecipeUtil must not use deprecated GoldPan#getInputMaterial")
