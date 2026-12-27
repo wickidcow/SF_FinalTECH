@@ -1,5 +1,6 @@
 package io.taraxacum.libs.slimefun.dto;
 
+import io.github.thebusybiscuit.slimefun4.utils.itemstack.ItemStackWrapper;
 import io.taraxacum.libs.plugin.dto.AdvancedMachineRecipe;
 import io.taraxacum.libs.plugin.dto.ItemAmountWrapper;
 import io.taraxacum.libs.plugin.util.ItemStackUtil;
@@ -63,9 +64,15 @@ public class MachineRecipeFactory {
             if (ItemStackUtil.isItemNull(slot)) {
                 continue;
             }
+            // The read-only Slimefun view keeps its metadata outside the native stack.
+            if (slot instanceof ItemStackWrapper) {
+                slot = ItemStackUtil.cloneItem(slot);
+            }
             ItemAmountWrapper match = null;
             for (ItemAmountWrapper existing : prepared) {
-                if (existing.getItemStack().isSimilar(slot)) {
+                // Paper unwraps the argument only once. The source may itself be
+                // a Bukkit copy of a SlimefunItemStack, so let it delegate the call.
+                if (slot.isSimilar(existing.getItemStack())) {
                     match = existing;
                     break;
                 }

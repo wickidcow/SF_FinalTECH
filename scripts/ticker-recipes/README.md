@@ -11,7 +11,9 @@ An unbreakable variant must keep its own slot, and changes to the results
 must leave all source stacks intact.
 Advanced recipes must keep typed stock separate, combine exact amounts and
 retain their metadata after the source changes. Both crafting directions must
-reject the wrong stock and accept the complete recipe.
+reject the wrong stock and accept the complete recipe. Weighted recipes must
+preserve a Slimefun definition, a Bukkit copy and a read-only view with their
+original components, combined amount and unchanged output weight.
 
 1. Use an empty, whitelisted Paper test server bound to `127.0.0.1`. Use default
    FinalTECH settings, including delayed ticker registration. Use a disposable

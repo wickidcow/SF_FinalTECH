@@ -66,7 +66,7 @@ public class AdvancedCraft {
                     if (skipSlotSet.contains(inputItemEntry.getKey())) {
                         continue;
                     }
-                    if (recipeInputItem.getItemStack().isSimilar(inputItemEntry.getValue().getItemStack())) {
+                    if (inputItemEntry.getValue().getItemStack().isSimilar(recipeInputItem.getItemStack())) {
                         matchAmount += inputItemEntry.getValue().getItemStack().getAmount();
                         skipSlotSet.add(inputItemEntry.getKey());
                         consumeSlots[k][j++] = inputItemEntry.getKey();
@@ -115,7 +115,7 @@ public class AdvancedCraft {
                     if (skipSlotSet.contains(inputItemEntry.getKey())) {
                         continue;
                     }
-                    if (recipeInputItem.getItemStack().isSimilar(inputItemEntry.getValue().getItemStack())) {
+                    if (inputItemEntry.getValue().getItemStack().isSimilar(recipeInputItem.getItemStack())) {
                         matchAmount += inputItemEntry.getValue().getItemStack().getAmount();
                         skipSlotSet.add(inputItemEntry.getKey());
                         consumeSlots[k][j++] = inputItemEntry.getKey();

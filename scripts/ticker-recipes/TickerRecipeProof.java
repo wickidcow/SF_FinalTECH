@@ -1,11 +1,14 @@
 package proof;
 
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
+import io.github.thebusybiscuit.slimefun4.utils.itemstack.ItemStackWrapper;
 import io.taraxacum.finaltech.FinalTechChanged;
 import io.taraxacum.finaltech.setup.FinalTechItems;
 import io.taraxacum.libs.plugin.util.ItemStackUtil;
 import io.taraxacum.libs.slimefun.dto.AdvancedCraft;
 import io.taraxacum.libs.slimefun.dto.MachineRecipeFactory;
+import io.taraxacum.libs.slimefun.dto.RandomMachineRecipe;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineRecipe;
 import org.bukkit.NamespacedKey;
 import org.bukkit.persistence.PersistentDataType;
@@ -53,8 +56,24 @@ public final class TickerRecipeProof extends JavaPlugin {
         try {
             originals.add(new MachineRecipe(5, new ItemStack[] {first, second, changed},
                     new ItemStack[] {new ItemStack(Material.DIAMOND)}));
+            var definition = new SlimefunItemStack("FINALTECH_PROBE_STOCK", first);
+            var nested = new ItemStack(definition);
+            var view = ItemStackWrapper.wrap(definition);
+            var weighted = new RandomMachineRecipe.RandomOutput(new ItemStack[] {definition, nested, view}, 7);
+            originals.add(new RandomMachineRecipe(new ItemStack[] {view, nested},
+                    new RandomMachineRecipe.RandomOutput[] {weighted}));
             factory.initAdvancedRecipeMap(id);
             var recipes = factory.getAdvancedRecipe(id);
+            var wrapped = recipes.get(1);
+            var result = wrapped.getOutputs()[0];
+            if (wrapped.getInput().length != 1 || wrapped.getInput()[0].getAmount() != 4
+                    || result.getWeight() != 7 || result.getOutputItem().length != 1
+                    || result.getOutputItem()[0].getAmount() != 6
+                    || !definition.isSimilar(result.getOutputItem()[0].getItemStack())
+                    || !definition.isSimilar(ItemStackUtil.cloneItem(view, 3))
+                    || view.getAmount() != 2 || nested.getAmount() != 2) {
+                throw new IllegalStateException("Wrapped recipe count, components or weight changed");
+            }
             var inputs = recipes.getFirst().getInput();
             if (inputs.length != 2 || inputs[0].getAmount() != 5 || inputs[1].getAmount() != 2) {
                 throw new IllegalStateException("Incorrect typed stock grouping");
