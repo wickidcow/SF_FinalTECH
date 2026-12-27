@@ -67,7 +67,7 @@ public class BasicCraft {
                             matchAmount = 0;
                             break;
                         }
-                    } else if (!ItemStackUtil.isItemSimilar(itemStack, itemWrapper)) {
+                    } else if (!CraftingIngredients.matches(itemWrapper, itemStack)) {
                         matchAmount = 0;
                         break;
                     }
