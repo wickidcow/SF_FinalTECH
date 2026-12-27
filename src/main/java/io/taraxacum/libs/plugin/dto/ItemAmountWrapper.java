@@ -11,6 +11,15 @@ import java.util.List;
 public class ItemAmountWrapper extends ItemWrapper {
     private int amount;
 
+    /** Capture a detached recipe stack without unpacking components on the startup thread. */
+    @Nonnull
+    public static ItemAmountWrapper forRecipe(@Nonnull ItemStack source) {
+        ItemStack copy = ItemStackUtil.cloneItem(source);
+        ItemAmountWrapper wrapper = new ItemAmountWrapper(copy, null, copy.getAmount());
+        wrapper.deferRecipeMeta();
+        return wrapper;
+    }
+
     public ItemAmountWrapper() {
         super();
         this.amount = 0;

@@ -18,6 +18,22 @@ public class ItemWrapper {
     private ItemStack itemStack;
     @Nullable
     private ItemMeta itemMeta;
+    @Nullable
+    private volatile ItemStack pendingMeta;
+
+    // Only used for prepared machine recipes. The exposed item may be edited by
+    // a caller, so keep an independent snapshot until metadata is actually read.
+    final void deferRecipeMeta() {
+        this.pendingMeta = this.itemStack.clone();
+    }
+
+    private synchronized void resolveRecipeMeta() {
+        ItemStack snapshot = this.pendingMeta;
+        if (snapshot != null) {
+            this.itemMeta = snapshot.hasItemMeta() ? snapshot.getItemMeta() : null;
+            this.pendingMeta = null;
+        }
+    }
 
     public ItemWrapper() {
         this.itemStack = AIR;
@@ -89,34 +105,41 @@ public class ItemWrapper {
 
     @Nullable
     public ItemMeta getItemMeta() {
+        if (this.pendingMeta != null) {
+            resolveRecipeMeta();
+        }
         return this.itemMeta;
     }
 
     public void setItemMeta(@Nullable ItemMeta itemMeta) {
         this.itemMeta = itemMeta;
+        this.pendingMeta = null;
     }
 
     public boolean hasItemMeta() {
-        return this.itemMeta != null;
+        return getItemMeta() != null;
     }
 
     public void updateItemMeta() {
         this.itemMeta = this.itemStack.hasItemMeta() ? this.itemStack.getItemMeta() : null;
+        this.pendingMeta = null;
     }
 
     public void newWrap(@Nonnull ItemStack itemStack) {
         this.itemStack = itemStack;
         this.itemMeta = this.itemStack.hasItemMeta() ? this.itemStack.getItemMeta() : null;
+        this.pendingMeta = null;
     }
 
     public void newWrap(@Nonnull ItemStack itemStack, @Nullable ItemMeta itemMeta) {
         this.itemStack = itemStack;
         this.itemMeta = itemMeta;
+        this.pendingMeta = null;
     }
 
     @Nonnull
     public ItemWrapper shallowClone() {
-        return new ItemWrapper(this.itemStack, this.itemMeta);
+        return new ItemWrapper(this.itemStack, getItemMeta());
     }
 
     @Nonnull
@@ -129,7 +152,8 @@ public class ItemWrapper {
         int hash = 31 + this.itemStack.getType().hashCode();
         hash = hash * 31 + this.itemStack.getAmount();
         hash = hash * 31 + getDamageValue();
-        hash = hash * 31 + (this.itemMeta != null ? (this.itemMeta.hashCode()) : 0);
+        ItemMeta meta = getItemMeta();
+        hash = hash * 31 + (meta != null ? meta.hashCode() : 0);
         return hash;
     }
 

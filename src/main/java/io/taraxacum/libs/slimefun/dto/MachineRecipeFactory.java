@@ -5,6 +5,8 @@ import io.taraxacum.libs.plugin.dto.ItemAmountWrapper;
 import io.taraxacum.libs.plugin.util.ItemStackUtil;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineRecipe;
 
+import org.bukkit.inventory.ItemStack;
+
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -53,6 +55,30 @@ public class MachineRecipeFactory {
         return new ArrayList<>();
     }
 
+    // Keep the first slot and its original stack amount. The wrapper tracks the
+    // full required count separately, including requirements over one stack.
+    static ItemAmountWrapper[] prepareStacks(@Nonnull ItemStack[] slots) {
+        List<ItemAmountWrapper> prepared = new ArrayList<>(slots.length);
+        for (ItemStack slot : slots) {
+            if (ItemStackUtil.isItemNull(slot)) {
+                continue;
+            }
+            ItemAmountWrapper match = null;
+            for (ItemAmountWrapper existing : prepared) {
+                if (existing.getItemStack().isSimilar(slot)) {
+                    match = existing;
+                    break;
+                }
+            }
+            if (match == null) {
+                prepared.add(ItemAmountWrapper.forRecipe(slot));
+            } else {
+                match.setAmount(Math.addExact(match.getAmount(), slot.getAmount()));
+            }
+        }
+        return prepared.toArray(ItemAmountWrapper[]::new);
+    }
+
     public void initAdvancedRecipeMap(@Nonnull String id) {
         List<MachineRecipe> machineRecipeList = this.recipeMap.get(id);
         if (machineRecipeList == null) {
@@ -60,18 +86,18 @@ public class MachineRecipeFactory {
         }
         List<AdvancedMachineRecipe> advancedMachineRecipeList = new ArrayList<>(machineRecipeList.size());
         for (MachineRecipe machineRecipe : machineRecipeList) {
-            ItemAmountWrapper[] inputItems = ItemStackUtil.calItemArrayWithAmount(machineRecipe.getInput());
+            ItemAmountWrapper[] inputItems = prepareStacks(machineRecipe.getInput());
 
             AdvancedMachineRecipe.AdvancedRandomOutput[] advancedRandomOutputs;
             if (machineRecipe instanceof RandomMachineRecipe) {
                 advancedRandomOutputs = new AdvancedMachineRecipe.AdvancedRandomOutput[((RandomMachineRecipe) machineRecipe).getRandomOutputs().length];
                 RandomMachineRecipe.RandomOutput[] randomOutputs = ((RandomMachineRecipe) machineRecipe).getRandomOutputs();
                 for (int i = 0; i < randomOutputs.length; i++) {
-                    advancedRandomOutputs[i] = new AdvancedMachineRecipe.AdvancedRandomOutput(ItemStackUtil.calItemArrayWithAmount(randomOutputs[i].getOutputItem()), randomOutputs[i].getWeight());
+                    advancedRandomOutputs[i] = new AdvancedMachineRecipe.AdvancedRandomOutput(prepareStacks(randomOutputs[i].getOutputItem()), randomOutputs[i].getWeight());
                 }
             } else {
                 advancedRandomOutputs = new AdvancedMachineRecipe.AdvancedRandomOutput[1];
-                advancedRandomOutputs[0] = new AdvancedMachineRecipe.AdvancedRandomOutput(ItemStackUtil.calItemArrayWithAmount(machineRecipe.getOutput()), 1);
+                advancedRandomOutputs[0] = new AdvancedMachineRecipe.AdvancedRandomOutput(prepareStacks(machineRecipe.getOutput()), 1);
             }
 
             advancedMachineRecipeList.add(new AdvancedMachineRecipe(inputItems, advancedRandomOutputs));
