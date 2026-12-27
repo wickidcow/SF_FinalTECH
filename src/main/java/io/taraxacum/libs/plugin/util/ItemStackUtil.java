@@ -86,7 +86,15 @@ public final class ItemStackUtil {
      * @return a cloned #{@link ItemStack}
      */
     public static ItemStack cloneItem(@Nonnull ItemStack item) {
-        return item instanceof ItemStackWrapper ? new ItemStack(item) : item.clone();
+        if (!(item instanceof ItemStackWrapper)) {
+            return item.clone();
+        }
+        // Paper's copy constructor calls clone(), which this immutable view rejects.
+        ItemStack copy = new ItemStack(item.getType(), item.getAmount());
+        if (item.hasItemMeta() && !copy.setItemMeta(item.getItemMeta())) {
+            throw new IllegalArgumentException("Unable to copy Slimefun read-only item metadata");
+        }
+        return copy;
     }
 
     /**
@@ -97,7 +105,7 @@ public final class ItemStackUtil {
      * @return a cloned #{@link ItemStack}
      */
     public static ItemStack cloneItem(@Nonnull ItemStack item, int amount) {
-        ItemStack itemStack = item instanceof ItemStackWrapper ? new ItemStack(item) : item.clone();
+        ItemStack itemStack = cloneItem(item);
         itemStack.setAmount(amount);
         return itemStack;
     }

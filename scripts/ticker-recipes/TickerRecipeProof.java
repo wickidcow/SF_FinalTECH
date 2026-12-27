@@ -1,9 +1,17 @@
 package proof;
 
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
+import io.github.thebusybiscuit.slimefun4.utils.itemstack.ItemStackWrapper;
 import io.taraxacum.finaltech.FinalTechChanged;
 import io.taraxacum.finaltech.setup.FinalTechItems;
 import io.taraxacum.libs.plugin.util.ItemStackUtil;
+import io.taraxacum.libs.slimefun.dto.AdvancedCraft;
+import io.taraxacum.libs.slimefun.dto.MachineRecipeFactory;
+import io.taraxacum.libs.slimefun.dto.RandomMachineRecipe;
+import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineRecipe;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
@@ -20,6 +28,7 @@ public final class TickerRecipeProof extends JavaPlugin {
         try {
             requireFixture();
             checkRecipeMerging();
+            checkAdvancedInputs();
             if (FinalTechItems.NORMAL_STORAGE_UNIT.getBlockTicker() == null) {
                 throw new IllegalStateException("Expected the original storage ticker before delayed setup");
             }
@@ -29,6 +38,76 @@ public final class TickerRecipeProof extends JavaPlugin {
             getServer().getScheduler().runTaskLater(this, () -> check(seed, ingredient, snapshot), 100L);
         } catch (Exception e) {
             getLogger().log(Level.SEVERE, "TICKER_RECIPES_FAIL fixture", e);
+        }
+    }
+
+    private void checkAdvancedInputs() {
+        var stock = new NamespacedKey("fixture", "stock");
+        var first = new ItemStack(Material.PAPER, 2);
+        first.editMeta(m -> m.getPersistentDataContainer().set(stock, PersistentDataType.LONG, 91L));
+        var second = first.clone();
+        second.setAmount(3);
+        var changed = first.clone();
+        changed.editMeta(m -> m.getPersistentDataContainer().set(stock, PersistentDataType.INTEGER, 91));
+        var factory = MachineRecipeFactory.getInstance();
+        String id = "TICKER_TEST_ADVANCED_RECIPE";
+        var originals = factory.getRecipe(id);
+        if (!originals.isEmpty()) throw new IllegalStateException("Unexpected fixture recipe");
+        try {
+            originals.add(new MachineRecipe(5, new ItemStack[] {first, second, changed},
+                    new ItemStack[] {new ItemStack(Material.DIAMOND)}));
+            var definition = new SlimefunItemStack("FINALTECH_PROBE_STOCK", first);
+            var nested = new ItemStack(definition);
+            var view = ItemStackWrapper.wrap(definition);
+            var weighted = new RandomMachineRecipe.RandomOutput(new ItemStack[] {definition, nested, view}, 7);
+            originals.add(new RandomMachineRecipe(new ItemStack[] {view, nested},
+                    new RandomMachineRecipe.RandomOutput[] {weighted}));
+            factory.initAdvancedRecipeMap(id);
+            var recipes = factory.getAdvancedRecipe(id);
+            var wrapped = recipes.get(1);
+            var result = wrapped.getOutputs()[0];
+            if (wrapped.getInput().length != 1 || wrapped.getInput()[0].getAmount() != 4
+                    || result.getWeight() != 7 || result.getOutputItem().length != 1
+                    || result.getOutputItem()[0].getAmount() != 6
+                    || !definition.isSimilar(result.getOutputItem()[0].getItemStack())
+                    || !definition.isSimilar(ItemStackUtil.cloneItem(view, 3))
+                    || view.getAmount() != 2 || nested.getAmount() != 2) {
+                throw new IllegalStateException("Wrapped recipe count, components or weight changed");
+            }
+            var inputs = recipes.getFirst().getInput();
+            if (inputs.length != 2 || inputs[0].getAmount() != 5 || inputs[1].getAmount() != 2) {
+                throw new IllegalStateException("Incorrect typed stock grouping");
+            }
+            first.setAmount(5);
+            var inventory = getServer().createInventory(null, 9);
+            inventory.setItem(0, first);
+            inventory.setItem(1, first.clone());
+            int[] slots = {0, 1};
+            if (AdvancedCraft.craftAsc(inventory, slots, recipes, 1, 0) != null
+                    || AdvancedCraft.craftDesc(inventory, slots, recipes, 1, 0) != null) {
+                throw new IllegalStateException("One stock variant satisfied two distinct requirements");
+            }
+            inventory.setItem(1, changed);
+            var asc = AdvancedCraft.craftAsc(inventory, slots, recipes, 1, 0);
+            var desc = AdvancedCraft.craftDesc(inventory, slots, recipes, 1, 0);
+            if (asc == null || desc == null || asc.getMatchCount() != 1 || desc.getMatchCount() != 1
+                    || inventory.getItem(0).getAmount() != 5 || inventory.getItem(1).getAmount() != 2) {
+                throw new IllegalStateException("Exact planning changed quantities or rejected an ingredient");
+            }
+            first.editMeta(m -> m.getPersistentDataContainer().remove(stock));
+            inputs[0].getItemStack().editMeta(m -> m.getPersistentDataContainer().remove(stock));
+            if (!Long.valueOf(91L).equals(inputs[0].getItemMeta().getPersistentDataContainer()
+                    .get(stock, PersistentDataType.LONG))) {
+                throw new IllegalStateException("Metadata snapshot aliased a mutable stack");
+            }
+            inputs[1].newWrap(new ItemStack(Material.STONE), 3);
+            if (inputs[1].hasItemMeta() || inputs[1].getAmount() != 3) {
+                throw new IllegalStateException("Previous metadata survived newWrap");
+            }
+            getLogger().info("ADVANCED_INPUTS_PASS strict components, amounts, both search directions");
+        } finally {
+            originals.clear();
+            factory.initAdvancedRecipeMap(id);
         }
     }
 
@@ -77,6 +156,7 @@ public final class TickerRecipeProof extends JavaPlugin {
         try {
             requireFixture();
             checkRecipeMerging();
+            checkAdvancedInputs();
             if (FinalTechItems.NORMAL_STORAGE_UNIT.getBlockTicker() != null) {
                 throw new AssertionError("Default ticker adjustment did not run");
             }

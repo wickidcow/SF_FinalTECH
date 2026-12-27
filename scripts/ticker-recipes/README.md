@@ -9,6 +9,11 @@ It also checks the list and array recipe helpers before and after startup.
 Two ordinary stacks must fill one slot and leave the correct remainder.
 An unbreakable variant must keep its own slot, and changes to the results
 must leave all source stacks intact.
+Advanced recipes must keep typed stock separate, combine exact amounts and
+retain their metadata after the source changes. Both crafting directions must
+reject the wrong stock and accept the complete recipe. Weighted recipes must
+preserve a Slimefun definition, a Bukkit copy and a read-only view with their
+original components, combined amount and unchanged output weight.
 
 1. Use an empty, whitelisted Paper test server bound to `127.0.0.1`. Use default
    FinalTECH settings, including delayed ticker registration. Use a disposable
@@ -18,8 +23,8 @@ must leave all source stacks intact.
    run `bash scripts/ticker-recipes/build.sh "$OUT" "$CLASSPATH"` using a new
    output directory.
 3. Install the probe JAR alongside both plugins. Start the server with
-   `-Dfinaltech.disposable=true`. Require `RECIPE_MERGE_PASS` at enable and
-   `RECIPE_MERGE_PASS` plus `TICKER_RECIPES_PASS` after 100 ticks,
+   `-Dfinaltech.disposable=true`. Require `RECIPE_MERGE_PASS` and `ADVANCED_INPUTS_PASS`
+   at enable and after 100 ticks. Also require `TICKER_RECIPES_PASS` at 100 ticks,
    then stop cleanly and repeat with the same configuration. A missing marker
    or `TICKER_RECIPES_FAIL` requires investigation. Check that the saved seed
    also stays unchanged between restarts. Keep its value private.
