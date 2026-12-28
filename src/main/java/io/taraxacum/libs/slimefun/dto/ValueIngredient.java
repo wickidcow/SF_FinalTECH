@@ -59,12 +59,22 @@ final class ValueIngredient {
             if (!definition.getItemId().equals(((SlimefunItemStack) other.stack).getItemId())) {
                 return false;
             }
-            if (stack == other.stack) {
+            // Separate slots often contain independent copies of the same definition.
+            // A full component match implies identical name and lore. The value table
+            // still rejects non-string keys, even on otherwise identical stacks.
+            if (stack == other.stack || stack.isSimilar(other.stack)) {
                 if (other.repeatedMatch == null) {
                     other.repeatedMatch = other.matchesItself(definition);
                 }
                 return other.repeatedMatch;
             }
+        }
+        // Vanilla stacks are detached at construction. Restrict this shortcut to
+        // ordinary Bukkit copies so a custom isSimilar implementation cannot decide
+        // value grouping. A component mismatch still needs the legacy comparison.
+        if (!borrowed && !other.borrowed && stack.getClass() == ItemStack.class
+                && other.stack.getClass() == ItemStack.class && stack.isSimilar(other.stack)) {
+            return stack == other.stack || hasOnlyStringKeys(stack);
         }
         return ItemStackUtil.isItemSimilar(comparison(), other.comparison());
     }
@@ -76,16 +86,21 @@ final class ValueIngredient {
         var idKey = Slimefun.getItemDataService().getKey();
         if (data.has(idKey, PersistentDataType.STRING)
                 && definition.getItemId().equals(data.get(idKey, PersistentDataType.STRING))) {
-            for (var key : data.getKeys()) {
-                if (!data.has(key, PersistentDataType.STRING)) {
-                    return false;
-                }
-            }
-            return true;
+            return hasOnlyStringKeys(definition);
         }
         // Stale definitions need Legacy's normal ID repair on a detached copy.
         var meta = comparison().getItemMeta();
         return meta == null || ItemStackUtil.isContainerSame(meta, meta);
+    }
+
+    private static boolean hasOnlyStringKeys(ItemStack stack) {
+        var data = stack.getPersistentDataContainer();
+        for (var key : data.getKeys()) {
+            if (!data.has(key, PersistentDataType.STRING)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private ItemWrapper comparison() {

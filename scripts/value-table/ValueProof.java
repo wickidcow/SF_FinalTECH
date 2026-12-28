@@ -53,6 +53,24 @@ public final class ValueProof extends JavaPlugin {
         if (!Integer.valueOf(9).equals(amount.invoke(combined.getFirst()))) {
             throw new IllegalStateException("Incorrect grouped amount");
         }
+        var copy = stack.clone();
+        copy.setAmount(4);
+        var originalBytes = stack.serializeAsBytes();
+        var copyBytes = copy.serializeAsBytes();
+        var separate = (List<?>) group.invoke(null, (Object) new ItemStack[]{stack, copy, copy.clone()});
+        if (separate.size() != 1 || !Integer.valueOf(11).equals(amount.invoke(separate.getFirst()))
+                || !java.util.Arrays.equals(originalBytes, stack.serializeAsBytes())
+                || !java.util.Arrays.equals(copyBytes, copy.serializeAsBytes())) {
+            throw new IllegalStateException("Independent definitions changed amount or source bytes");
+        }
+        var renamed = stack.clone();
+        renamed.editMeta(meta -> meta.displayName(net.kyori.adventure.text.Component.text("Different")));
+        var lore = stack.clone();
+        lore.editMeta(meta -> meta.lore(List.of(net.kyori.adventure.text.Component.text("Keep me"))));
+        var text = (List<?>) group.invoke(null, (Object) new ItemStack[]{stack, renamed, lore});
+        if (text.size() != 3) {
+            throw new IllegalStateException("Name or lore mismatch was ignored");
+        }
         var different = new SlimefunItemStack("FINALTECH_OTHER_FIXTURE", new ItemStack(Material.STONE, 3));
         var changed = (SlimefunItemStack) stack.clone();
         var custom = changed.getItemMeta();
@@ -87,6 +105,14 @@ public final class ValueProof extends JavaPlugin {
                 || !Integer.valueOf(17).equals(stack.getItemMeta().getPersistentDataContainer()
                         .get(key, PersistentDataType.INTEGER))) {
             throw new IllegalStateException("Repeated template grouped despite a non-string key");
+        }
+        var vanilla = new ItemStack(Material.STONE, 2);
+        vanilla.editMeta(meta -> meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, 17));
+        for (ItemStack template : List.of(stack, vanilla)) {
+            var independent = (List<?>) group.invoke(null, (Object) new ItemStack[]{template, template.clone()});
+            if (independent.size() != 2) {
+                throw new IllegalStateException("Independent copies with integer keys must remain separate");
+            }
         }
         getLogger().info("COMPARISON MATCH repeated template with integer metadata");
     }

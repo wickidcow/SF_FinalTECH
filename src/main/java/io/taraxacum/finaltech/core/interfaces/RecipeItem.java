@@ -16,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -107,46 +108,55 @@ public interface RecipeItem extends RecipeDisplayItem {
                 outputs.add(item);
             }
         }
-        List<ItemStack> ingredients = new ArrayList<>(input.length);
-        List<ItemStack> cardInputs = null;
+        // Merge the original grid directly. Only allocate a second grid when
+        // a real substitution occurs. Both merges skip empty slots in order.
+        ItemStack[] cardInputs = null;
         List<ItemStack> cardOutputs = null;
+        int occupied = 0;
         int replacements = 0;
-        for (ItemStack item : input) {
+        for (int i = 0; i < input.length; i++) {
+            ItemStack item = input[i];
             if (ItemStackUtil.isItemNull(item)) {
                 continue;
             }
+            occupied++;
             ReplaceableCard card = RecipeUtil.getReplaceableCard(item);
             if (card != null) {
                 if (cardInputs == null) {
-                    cardInputs = new ArrayList<>(ingredients);
+                    cardInputs = Arrays.copyOf(input, input.length, ItemStack[].class);
                     cardOutputs = new ArrayList<>(outputs);
                 }
                 replacements++;
-                cardInputs.add(card.getItem());
+                cardInputs[i] = card.getItem();
                 if (card.getExtraSourceMaterial() != null) {
                     outputs.add(new ItemStack(card.getExtraSourceMaterial()));
                 }
-            } else if (cardInputs != null) {
-                cardInputs.add(item);
             }
-            ingredients.add(item);
         }
 
-        if (replacements == ingredients.size() || (cardOutputs == null ? outputs : cardOutputs).isEmpty()) {
-            this.registerRecipe(seconds, ItemStackUtil.calMergeItems(input), ItemStackUtil.calMergeItems(output));
+        ItemStack[] mergedInputs = ItemStackUtil.calMergeItems(input);
+        if (replacements == occupied || (cardOutputs == null ? outputs : cardOutputs).isEmpty()) {
+            this.registerRecipe(seconds, mergedInputs, ItemStackUtil.calMergeItems(output));
             return;
         }
 
-        ItemStack[] mergedInputs = ItemStackUtil.calMergeItems(ingredients).toArray(ItemStack[]::new);
-        ItemStack[] mergedOutputs = ItemStackUtil.calMergeItems(outputs).toArray(ItemStack[]::new);
+        ItemStack[] mergedOutputs = mergeOutputs(outputs);
         // Even without substitutions, both entries are visible by index. Keep their order and
         // independent stacks, but compare and split the ingredients only once during startup.
         ItemStack[] alternateInputs = cardInputs == null ? copyStacks(mergedInputs)
-                : ItemStackUtil.calMergeItems(cardInputs).toArray(ItemStack[]::new);
+                : ItemStackUtil.calMergeItems(cardInputs);
         ItemStack[] alternateOutputs = cardOutputs == null ? copyStacks(mergedOutputs)
-                : ItemStackUtil.calMergeItems(cardOutputs).toArray(ItemStack[]::new);
+                : mergeOutputs(cardOutputs);
         this.registerRecipe(seconds, mergedInputs, mergedOutputs);
         this.registerRecipe(seconds, alternateInputs, alternateOutputs);
+    }
+
+    private static ItemStack[] mergeOutputs(List<ItemStack> filtered) {
+        if (filtered.size() == 1) {
+            ItemStack only = filtered.getFirst();
+            return new ItemStack[]{ItemStackUtil.cloneItem(only, only.getAmount())};
+        }
+        return ItemStackUtil.calMergeItems(filtered).toArray(ItemStack[]::new);
     }
 
     private static ItemStack[] copyStacks(ItemStack[] stacks) {

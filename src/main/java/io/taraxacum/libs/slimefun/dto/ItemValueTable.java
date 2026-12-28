@@ -274,8 +274,13 @@ public class ItemValueTable {
                     amount = 1;
                 }
             }
-            value = StringNumberUtil.add(value,
-                    StringNumberUtil.mul(this.getOrCalItemOutputValue(recipeItem.unit(), recipes), String.valueOf(amount)));
+            // Reuse the lookup only for the exact stack we just resolved. A
+            // normalized copy can have its own ID repair or custom clone behavior.
+            ItemStack unit = recipeItem.unit();
+            String unitValue = unit == recipeItem.stack() && recipeSlimefunItem != null
+                    ? this.getOrCalItemOutputValue(recipeSlimefunItem, recipes)
+                    : this.getOrCalItemOutputValue(unit, recipes);
+            value = StringNumberUtil.add(value, StringNumberUtil.mul(unitValue, String.valueOf(amount)));
         }
         value = StringNumberUtil.mul(value, String.valueOf(recipeList.size()));
 
