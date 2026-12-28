@@ -7,10 +7,15 @@ import io.taraxacum.libs.plugin.util.ItemStackUtil;
 import io.taraxacum.libs.slimefun.compat.LegacyRecipeApiCompat;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
+import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.ShapelessRecipe;
 
-import java.util.*;
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
 
 public class ManualCraftingTable extends AbstractManualCraftMachine {
     public ManualCraftingTable(ItemGroup itemGroup, SlimefunItemStack item, RecipeType recipeType, ItemStack[] recipe) {
@@ -22,19 +27,33 @@ public class ManualCraftingTable extends AbstractManualCraftMachine {
         Iterator<Recipe> recipeIterator = this.getAddon().getJavaPlugin().getServer().recipeIterator();
         while (recipeIterator.hasNext()) {
             Recipe next = recipeIterator.next();
-            if (next instanceof ShapedRecipe shapedRecipe) {
-                List<ItemStack> input = new ArrayList<>(shapedRecipe.getChoiceMap().size());
-                for (var choice : shapedRecipe.getChoiceMap().values()) {
-                    input.add(LegacyRecipeApiCompat.getRepresentativeIngredient(choice));
-                }
-                this.registerRecipeInCard(0, ItemStackUtil.getNoNullItemArray(input), new ItemStack[]{next.getResult()});
-            } else if (next instanceof ShapelessRecipe shapelessRecipe) {
-                List<ItemStack> input = new ArrayList<>(shapelessRecipe.getChoiceList().size());
-                for (var choice : shapelessRecipe.getChoiceList()) {
-                    input.add(LegacyRecipeApiCompat.getRepresentativeIngredient(choice));
-                }
-                this.registerRecipeInCard(0, ItemStackUtil.getNoNullItemArray(input), new ItemStack[]{next.getResult()});
+            ItemStack[] input = representativeInputs(next);
+            if (input != null) {
+                this.registerRecipeInCard(0, input, new ItemStack[]{next.getResult()});
             }
         }
+    }
+
+    @Nullable
+    private static ItemStack[] representativeInputs(Recipe recipe) {
+        // Bukkit copies the choices on each read. Preserve one entry per shaped
+        // symbol or shapeless ingredient, in the order supplied by that copy.
+        Collection<RecipeChoice> choices;
+        if (recipe instanceof ShapedRecipe shaped) {
+            choices = shaped.getChoiceMap().values();
+        } else if (recipe instanceof ShapelessRecipe shapeless) {
+            choices = shapeless.getChoiceList();
+        } else {
+            return null;
+        }
+
+        List<ItemStack> input = new ArrayList<>(choices.size());
+        for (RecipeChoice choice : choices) {
+            ItemStack item = LegacyRecipeApiCompat.getRepresentativeIngredient(choice);
+            if (!ItemStackUtil.isItemNull(item)) {
+                input.add(item);
+            }
+        }
+        return ItemStackUtil.getItemArray(input);
     }
 }

@@ -27,8 +27,8 @@ require("LegacyRecipeApiCompat.getPrimaryGoldPanInput" in recipe,
 
 require(".getIngredientMap()" not in manual and ".getIngredientList()" not in manual,
         "ManualCraftingTable must not use deprecated Bukkit ingredient APIs")
-require(".getChoiceMap()" in manual and ".getChoiceList()" in manual,
-        "ManualCraftingTable must use modern Bukkit recipe-choice APIs")
+require(manual.count(".getChoiceMap()") == 1 and manual.count(".getChoiceList()") == 1,
+        "ManualCraftingTable must read each Bukkit recipe-choice collection exactly once")
 require("LegacyRecipeApiCompat.getRepresentativeIngredient" in manual,
         "ManualCraftingTable must preserve representative ingredient behavior")
 
