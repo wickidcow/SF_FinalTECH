@@ -192,6 +192,18 @@ public final class TickerRecipeProof extends JavaPlugin {
                 || !bucket.equals(capture.recipes.get(0).getOutput()[0])) {
             throw new AssertionError("Single bucket recipe changed");
         }
+        capture.recipes.clear();
+        ItemStack[] sparse = {null, paper, water, new ItemStack(Material.AIR), water, different};
+        capture.registerRecipeInCard(7, sparse, new ItemStack[]{null, product});
+        var doubleCard = ItemStackUtil.cloneItem(FinalTechItems.WATER_CARD.getItem());
+        doubleCard.setAmount(2);
+        if (capture.recipes.size() != 2 || sparse[2] != water || sparse[4] != water
+                || !Arrays.equals(capture.recipes.get(0).getInput(), new ItemStack[]{paper, water, water, different})
+                || !Arrays.equals(capture.recipes.get(0).getOutput(), new ItemStack[]{product, new ItemStack(Material.BUCKET, 2)})
+                || !Arrays.equals(capture.recipes.get(1).getInput(), new ItemStack[]{paper, doubleCard, different})
+                || !Arrays.equals(capture.recipes.get(1).getOutput(), new ItemStack[]{product})) {
+            throw new AssertionError("Sparse grid, repeated water cards or bucket returns changed");
+        }
         getLogger().info("CARD_VARIANTS_PASS ordered, independent, typed and bucket returns intact");
     }
 
