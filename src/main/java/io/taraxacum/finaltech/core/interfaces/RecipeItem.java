@@ -100,43 +100,61 @@ public interface RecipeItem extends RecipeDisplayItem {
     }
 
     default void registerRecipeInCard(int seconds, @Nonnull ItemStack[] input, @Nonnull ItemStack[] output) {
-        List<ItemStack> inputList1 = new ArrayList<>(input.length);
-        List<ItemStack> inputList2 = new ArrayList<>(input.length);
-        List<ItemStack> outputList1 = new ArrayList<>(output.length);
-        List<ItemStack> outputList2 = new ArrayList<>(output.length);
+        List<ItemStack> outputs = new ArrayList<>(output.length);
         for (ItemStack item : output) {
             if (!ItemStackUtil.isItemNull(item) && (item.getType() != Material.BUCKET
                     || !ItemStackUtil.isItemSimilar(item, new CustomItemStack(Material.BUCKET)))) {
-                outputList1.add(item);
+                outputs.add(item);
             }
         }
-        outputList2.addAll(outputList1);
-        int extraRecipe = 0;
-        int inputSize = 0;
+        List<ItemStack> ingredients = new ArrayList<>(input.length);
+        List<ItemStack> cardInputs = null;
+        List<ItemStack> cardOutputs = null;
+        int replacements = 0;
         for (ItemStack item : input) {
             if (ItemStackUtil.isItemNull(item)) {
                 continue;
             }
-            inputSize++;
-            ReplaceableCard replaceableCard = RecipeUtil.getReplaceableCard(item);
-            if (replaceableCard == null) {
-                inputList1.add(item);
-                inputList2.add(item);
-            } else {
-                extraRecipe++;
-                inputList1.add(item);
-                inputList2.add(replaceableCard.getItem());
-                if (replaceableCard.getExtraSourceMaterial() != null) {
-                    outputList1.add(new ItemStack(replaceableCard.getExtraSourceMaterial()));
+            ReplaceableCard card = RecipeUtil.getReplaceableCard(item);
+            if (card != null) {
+                if (cardInputs == null) {
+                    cardInputs = new ArrayList<>(ingredients);
+                    cardOutputs = new ArrayList<>(outputs);
                 }
+                replacements++;
+                cardInputs.add(card.getItem());
+                if (card.getExtraSourceMaterial() != null) {
+                    outputs.add(new ItemStack(card.getExtraSourceMaterial()));
+                }
+            } else if (cardInputs != null) {
+                cardInputs.add(item);
             }
+            ingredients.add(item);
         }
-        if (extraRecipe != inputSize && !outputList2.isEmpty()) {
-            this.registerRecipe(seconds, ItemStackUtil.getNoNullItemArray(ItemStackUtil.calMergeItems(inputList1)), ItemStackUtil.getNoNullItemArray(ItemStackUtil.calMergeItems(outputList1)));
-            this.registerRecipe(seconds, ItemStackUtil.getNoNullItemArray(ItemStackUtil.calMergeItems(inputList2)), ItemStackUtil.getNoNullItemArray(ItemStackUtil.calMergeItems(outputList2)));
-        } else {
+
+        if (replacements == ingredients.size() || (cardOutputs == null ? outputs : cardOutputs).isEmpty()) {
             this.registerRecipe(seconds, ItemStackUtil.calMergeItems(input), ItemStackUtil.calMergeItems(output));
+            return;
         }
+
+        ItemStack[] mergedInputs = ItemStackUtil.calMergeItems(ingredients).toArray(ItemStack[]::new);
+        ItemStack[] mergedOutputs = ItemStackUtil.calMergeItems(outputs).toArray(ItemStack[]::new);
+        // Even without substitutions, both entries are visible by index. Keep their order and
+        // independent stacks, but compare and split the ingredients only once during startup.
+        ItemStack[] alternateInputs = cardInputs == null ? copyStacks(mergedInputs)
+                : ItemStackUtil.calMergeItems(cardInputs).toArray(ItemStack[]::new);
+        ItemStack[] alternateOutputs = cardOutputs == null ? copyStacks(mergedOutputs)
+                : ItemStackUtil.calMergeItems(cardOutputs).toArray(ItemStack[]::new);
+        this.registerRecipe(seconds, mergedInputs, mergedOutputs);
+        this.registerRecipe(seconds, alternateInputs, alternateOutputs);
+    }
+
+    private static ItemStack[] copyStacks(ItemStack[] stacks) {
+        ItemStack[] copy = new ItemStack[stacks.length];
+        for (int i = 0; i < stacks.length; i++) {
+            copy[i] = ItemStackUtil.cloneItem(stacks[i]);
+        }
+        return copy;
     }
 
     /**

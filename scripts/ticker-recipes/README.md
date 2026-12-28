@@ -9,6 +9,13 @@ It also checks the list and array recipe helpers before and after startup.
 Two ordinary stacks must fill one slot and leave the correct remainder.
 An unbreakable variant must keep its own slot, and changes to the results
 must leave all source stacks intact.
+
+Require two `CARD_VARIANTS_PASS` messages. A recipe without substitutions
+must still register two independently mutable entries in the same order.
+The probe checks split counts and integer versus long item metadata. It also
+checks the water bucket return, the water card substitution and a single
+bucket recipe that needs no alternate entry.
+
 Advanced recipes must keep typed stock separate, combine exact amounts and
 retain their metadata after the source changes. Both crafting directions must
 reject the wrong stock and accept the complete recipe. Weighted recipes must

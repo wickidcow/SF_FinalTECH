@@ -4,6 +4,7 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.utils.itemstack.ItemStackWrapper;
 import io.taraxacum.finaltech.FinalTechChanged;
+import io.taraxacum.finaltech.core.interfaces.RecipeItem;
 import io.taraxacum.finaltech.setup.FinalTechItems;
 import io.taraxacum.libs.plugin.util.ItemStackUtil;
 import io.taraxacum.libs.slimefun.dto.AdvancedCraft;
@@ -18,7 +19,9 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.logging.Level;
 
 /** Observe the real, default delayed setup once on an empty disposable Paper server. */
@@ -28,6 +31,7 @@ public final class TickerRecipeProof extends JavaPlugin {
         try {
             requireFixture();
             checkRecipeMerging();
+            checkCardVariants();
             checkAdvancedInputs();
             if (FinalTechItems.NORMAL_STORAGE_UNIT.getBlockTicker() == null) {
                 throw new IllegalStateException("Expected the original storage ticker before delayed setup");
@@ -135,6 +139,62 @@ public final class TickerRecipeProof extends JavaPlugin {
         getLogger().info("RECIPE_MERGE_PASS distinct components, split counts and independent results");
     }
 
+    private static final class TestRecipes implements RecipeItem {
+        final List<MachineRecipe> recipes = new ArrayList<>();
+
+        @Override public String getId() { return "DISPOSABLE_CARD_PROBE"; }
+        @Override public List<MachineRecipe> getMachineRecipes() { return recipes; }
+        @Override public void registerDefaultRecipes() {}
+    }
+
+    private void checkCardVariants() {
+        TestRecipes capture = new TestRecipes();
+        var key = new NamespacedKey(this, "identity");
+        var paper = new ItemStack(Material.PAPER, 61);
+        paper.editMeta(meta -> meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, 1));
+        var more = paper.clone();
+        more.setAmount(5);
+        var different = more.clone();
+        different.editMeta(meta -> meta.getPersistentDataContainer().set(key, PersistentDataType.LONG, 1L));
+        var product = new ItemStack(Material.BOOK, 3);
+        var bucket = new ItemStack(Material.BUCKET);
+        capture.registerRecipeInCard(7, new ItemStack[]{paper, different, null, more}, new ItemStack[]{product, bucket});
+        if (capture.recipes.size() != 2) throw new AssertionError("Ordinary card recipe count changed");
+        for (MachineRecipe recipe : capture.recipes) {
+            ItemStack[] input = recipe.getInput();
+            if (input.length != 3 || input[0].getAmount() != 64 || !input[0].isSimilar(paper)
+                    || !different.equals(input[1]) || input[2].getAmount() != 2 || !input[2].isSimilar(more)
+                    || recipe.getOutput().length != 1 || !product.equals(recipe.getOutput()[0])) {
+                throw new AssertionError("Card ingredient order, metadata, amount or output changed");
+            }
+        }
+        capture.recipes.get(0).getInput()[0].setAmount(1);
+        capture.recipes.get(0).getOutput()[0].setAmount(1);
+        if (capture.recipes.get(1).getInput()[0].getAmount() != 64
+                || capture.recipes.get(1).getOutput()[0].getAmount() != 3
+                || paper.getAmount() != 61 || product.getAmount() != 3) {
+            throw new AssertionError("Card recipes share mutable stacks");
+        }
+        capture.recipes.clear();
+        var water = new ItemStack(Material.WATER_BUCKET);
+        capture.registerRecipeInCard(7, new ItemStack[]{paper, water, different}, new ItemStack[]{product, bucket});
+        if (capture.recipes.size() != 2
+                || !Arrays.equals(capture.recipes.get(0).getInput(), new ItemStack[]{paper, water, different})
+                || !Arrays.equals(capture.recipes.get(0).getOutput(), new ItemStack[]{product, bucket})
+                || !Arrays.equals(capture.recipes.get(1).getInput(),
+                        new ItemStack[]{paper, FinalTechItems.WATER_CARD.getItem(), different})
+                || !Arrays.equals(capture.recipes.get(1).getOutput(), new ItemStack[]{product})) {
+            throw new AssertionError("Water card substitutions or bucket returns changed");
+        }
+        capture.recipes.clear();
+        capture.registerRecipeInCard(7, new ItemStack[]{water}, new ItemStack[]{bucket});
+        if (capture.recipes.size() != 1 || !water.equals(capture.recipes.get(0).getInput()[0])
+                || !bucket.equals(capture.recipes.get(0).getOutput()[0])) {
+            throw new AssertionError("Single bucket recipe changed");
+        }
+        getLogger().info("CARD_VARIANTS_PASS ordered, independent, typed and bucket returns intact");
+    }
+
     private void requireFixture() {
         if (!Boolean.getBoolean("finaltech.disposable") || !"127.0.0.1".equals(getServer().getIp())
                 || !getServer().hasWhitelist() || !getServer().getOnlinePlayers().isEmpty()) {
@@ -156,6 +216,7 @@ public final class TickerRecipeProof extends JavaPlugin {
         try {
             requireFixture();
             checkRecipeMerging();
+            checkCardVariants();
             checkAdvancedInputs();
             if (FinalTechItems.NORMAL_STORAGE_UNIT.getBlockTicker() != null) {
                 throw new AssertionError("Default ticker adjustment did not run");
