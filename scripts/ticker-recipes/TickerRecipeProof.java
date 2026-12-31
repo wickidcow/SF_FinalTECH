@@ -6,6 +6,7 @@ import io.github.thebusybiscuit.slimefun4.utils.itemstack.ItemStackWrapper;
 import io.taraxacum.finaltech.FinalTechChanged;
 import io.taraxacum.finaltech.core.interfaces.RecipeItem;
 import io.taraxacum.finaltech.setup.FinalTechItems;
+import io.taraxacum.libs.plugin.dto.ItemAmountWrapper;
 import io.taraxacum.libs.plugin.util.ItemStackUtil;
 import io.taraxacum.libs.slimefun.dto.AdvancedCraft;
 import io.taraxacum.libs.slimefun.dto.MachineRecipeFactory;
@@ -47,8 +48,26 @@ public final class TickerRecipeProof extends JavaPlugin {
 
     private void checkAdvancedInputs() {
         var stock = new NamespacedKey("fixture", "stock");
+        var plain = new ItemStack(Material.STONE, 2);
+        var prepared = ItemAmountWrapper.forRecipe(plain);
+        prepared.getItemStack().editMeta(meta -> meta.getPersistentDataContainer()
+                .set(stock, PersistentDataType.INTEGER, 1));
+        if (prepared.hasItemMeta() || plain.hasItemMeta() || !prepared.getItemStack().hasItemMeta()) {
+            throw new IllegalStateException("Originally plain recipe acquired another stack's metadata");
+        }
         var first = new ItemStack(Material.PAPER, 2);
         first.editMeta(m -> m.getPersistentDataContainer().set(stock, PersistentDataType.LONG, 91L));
+        var readFirst = ItemAmountWrapper.forRecipe(first);
+        var replaced = ItemAmountWrapper.forRecipe(first);
+        replaced.setItemStack(plain);
+        var originalMeta = readFirst.getItemMeta();
+        var exposed = readFirst.getItemStack();
+        exposed.editMeta(m -> m.getPersistentDataContainer().remove(stock));
+        if (exposed != readFirst.getItemStack() || !first.getItemMeta().equals(originalMeta)
+                || !originalMeta.equals(readFirst.getItemMeta()) || !originalMeta.equals(replaced.getItemMeta())
+                || replaced.getItemStack() != plain) {
+            throw new IllegalStateException("Reading metadata first or replacing the stack lost the snapshot");
+        }
         var second = first.clone();
         second.setAmount(3);
         var changed = first.clone();
@@ -157,6 +176,19 @@ public final class TickerRecipeProof extends JavaPlugin {
         var different = more.clone();
         different.editMeta(meta -> meta.getPersistentDataContainer().set(key, PersistentDataType.LONG, 1L));
         var product = new ItemStack(Material.BOOK, 3);
+        capture.registerRecipeInCard(7, new ItemStack[]{null, paper, more, different}, new ItemStack[]{product});
+        if (capture.recipes.size() != 2) throw new AssertionError("Single output lost its second index");
+        var normal = capture.recipes.getFirst();
+        var alternate = capture.recipes.getLast();
+        normal.getOutput()[0].setAmount(1);
+        normal.getInput()[0].setAmount(1);
+        if (!alternate.getOutput()[0].equals(product) || product.getAmount() != 3
+                || alternate.getInput().length != 3 || alternate.getInput()[0].getAmount() != 64
+                || alternate.getInput()[1].getAmount() != 2 || !alternate.getInput()[2].equals(different)
+                || normal.getTicks() != 14 || alternate.getTicks() != 14 || paper.getAmount() != 61) {
+            throw new AssertionError("Single output recipe lost ordering, components or independent stacks");
+        }
+        capture.recipes.clear();
         var bucket = new ItemStack(Material.BUCKET);
         capture.registerRecipeInCard(7, new ItemStack[]{paper, different, null, more}, new ItemStack[]{product, bucket});
         if (capture.recipes.size() != 2) throw new AssertionError("Ordinary card recipe count changed");

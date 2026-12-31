@@ -22,6 +22,13 @@ reject the wrong stock and accept the complete recipe. Weighted recipes must
 preserve a Slimefun definition, a Bukkit copy and a read-only view with their
 original components, combined amount and unchanged output weight.
 
+Check both access orders on prepared recipe ingredients. Adding metadata to
+an exposed plain stack must leave the original metadata empty. Reading metadata
+before editing a tagged stack must preserve the captured value. Replacing the
+exposed stack must also preserve that value until the wrapper is refreshed.
+The single-output case must retain both recipe indices even after the first
+entry is edited.
+
 1. Use an empty, whitelisted Paper test server bound to `127.0.0.1`. Use default
    FinalTECH settings, including delayed ticker registration. Use a disposable
    world and no production data.

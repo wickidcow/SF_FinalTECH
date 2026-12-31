@@ -309,37 +309,47 @@ public final class ItemStackUtil {
     public static List<ItemStack> calMergeItems(@Nonnull List<ItemStack> itemList) {
         List<ItemStack> merged = new ArrayList<>(itemList.size());
         for (ItemStack item : itemList) {
-            if (isItemNull(item)) {
-                continue;
-            }
-            int remaining = item.getAmount();
-            for (ItemStack result : merged) {
-                // Paper compares the full components without unpacking ItemMeta for every
-                // recipe slot. Equal display text alone must not merge different contents.
-                if (result.getType() != item.getType()) {
-                    continue;
-                }
-                int room = result.getMaxStackSize() - result.getAmount();
-                if (room > 0 && result.isSimilar(item)) {
-                    int moved = Math.min(remaining, room);
-                    result.setAmount(result.getAmount() + moved);
-                    remaining -= moved;
-                    if (remaining == 0) {
-                        break;
-                    }
-                }
-            }
-            if (remaining != 0) {
-                merged.add(cloneItem(item, remaining));
-            }
+            mergeSlot(merged, item);
         }
         return merged;
+    }
+
+    private static void mergeSlot(List<ItemStack> merged, @Nullable ItemStack item) {
+        if (isItemNull(item)) {
+            return;
+        }
+        int remaining = item.getAmount();
+        Material type = item.getType();
+        for (int i = 0; i < merged.size(); i++) {
+            ItemStack result = merged.get(i);
+            // Paper compares the full components without unpacking ItemMeta for every
+            // recipe slot. Equal display text alone must not merge different contents.
+            if (result.getType() != type) {
+                continue;
+            }
+            int room = result.getMaxStackSize() - result.getAmount();
+            if (room > 0 && result.isSimilar(item)) {
+                int moved = Math.min(remaining, room);
+                result.setAmount(result.getAmount() + moved);
+                remaining -= moved;
+                if (remaining == 0) {
+                    break;
+                }
+            }
+        }
+        if (remaining != 0) {
+            merged.add(cloneItem(item, remaining));
+        }
     }
 
     /** Merge recipe slots into independent stacks in encounter order. */
     @Nonnull
     public static ItemStack[] calMergeItems(@Nonnull ItemStack[] items) {
-        return calMergeItems(Arrays.asList(items)).toArray(ItemStack[]::new);
+        List<ItemStack> merged = new ArrayList<>(items.length);
+        for (ItemStack item : items) {
+            mergeSlot(merged, item);
+        }
+        return merged.toArray(ItemStack[]::new);
     }
 
     /**

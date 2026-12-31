@@ -37,12 +37,7 @@ public class MachineRecipeFactory {
 
     @Nonnull
     public List<MachineRecipe> getRecipe(@Nonnull String id) {
-        if (this.recipeMap.containsKey(id)) {
-            return this.recipeMap.get(id);
-        }
-        List<MachineRecipe> machineRecipeList = new ArrayList<>();
-        this.recipeMap.put(id, machineRecipeList);
-        return machineRecipeList;
+        return this.recipeMap.computeIfAbsent(id, key -> new ArrayList<>());
     }
 
     @Nonnull
@@ -59,6 +54,9 @@ public class MachineRecipeFactory {
     // Keep the first slot and its original stack amount. The wrapper tracks the
     // full required count separately, including requirements over one stack.
     static ItemAmountWrapper[] prepareStacks(@Nonnull ItemStack[] slots) {
+        if (slots.length == 1 && !ItemStackUtil.isItemNull(slots[0])) {
+            return new ItemAmountWrapper[]{ItemAmountWrapper.forRecipe(slots[0])};
+        }
         List<ItemAmountWrapper> prepared = new ArrayList<>(slots.length);
         for (ItemStack slot : slots) {
             if (ItemStackUtil.isItemNull(slot)) {
