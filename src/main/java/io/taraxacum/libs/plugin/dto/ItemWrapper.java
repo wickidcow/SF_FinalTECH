@@ -21,10 +21,16 @@ public class ItemWrapper {
     @Nullable
     private volatile ItemStack pendingMeta;
 
-    // Only used for prepared machine recipes. The exposed item may be edited by
-    // a caller, so keep an independent snapshot until metadata is actually read.
+    // forRecipe has already detached this stack from the recipe source. Keep it
+    // private until the first metadata read or the first mutable stack access.
     final void deferRecipeMeta() {
-        this.pendingMeta = this.itemStack.clone();
+        this.pendingMeta = this.itemStack;
+    }
+
+    private synchronized void separateRecipeMeta() {
+        if (this.pendingMeta == this.itemStack) {
+            this.pendingMeta = this.itemStack.clone();
+        }
     }
 
     private synchronized void resolveRecipeMeta() {
@@ -96,6 +102,10 @@ public class ItemWrapper {
 
     @Nonnull
     public ItemStack getItemStack() {
+        // Once the stack escapes, callers may edit it before reading its original metadata.
+        if (this.pendingMeta == this.itemStack) {
+            separateRecipeMeta();
+        }
         return this.itemStack;
     }
 

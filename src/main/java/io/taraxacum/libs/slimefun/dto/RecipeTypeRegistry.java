@@ -44,19 +44,15 @@ public class RecipeTypeRegistry {
         Set<RecipeType> recipeTypeSet = new HashSet<>();
         Map<RecipeType, List<SlimefunItem>> recipeSlimefunItemMap = new HashMap<>();
 
-        RecipeType recipeType;
-        List<SlimefunItem> slimefunItemList;
-        for (SlimefunItem slimefunItem : Slimefun.getRegistry().getEnabledSlimefunItems()) {
-            recipeType = slimefunItem.getRecipeType();
-            if (recipeSlimefunItemMap.containsKey(recipeType)) {
-                slimefunItemList = recipeSlimefunItemMap.get(recipeType);
-                slimefunItemList.add(slimefunItem);
-            } else {
-                slimefunItemList = new ArrayList<>();
-                slimefunItemList.add(slimefunItem);
-                recipeSlimefunItemMap.put(recipeType, slimefunItemList);
-                recipeTypeSet.add(recipeType);
+        for (SlimefunItem item : Slimefun.getRegistry().getEnabledSlimefunItems()) {
+            RecipeType type = item.getRecipeType();
+            List<SlimefunItem> items = recipeSlimefunItemMap.get(type);
+            if (items == null) {
+                items = new ArrayList<>();
+                recipeSlimefunItemMap.put(type, items);
+                recipeTypeSet.add(type);
             }
+            items.add(item);
         }
 
         this.recipeTypeSet = recipeTypeSet;

@@ -101,13 +101,7 @@ public interface RecipeItem extends RecipeDisplayItem {
     }
 
     default void registerRecipeInCard(int seconds, @Nonnull ItemStack[] input, @Nonnull ItemStack[] output) {
-        List<ItemStack> outputs = new ArrayList<>(output.length);
-        for (ItemStack item : output) {
-            if (!ItemStackUtil.isItemNull(item) && (item.getType() != Material.BUCKET
-                    || !ItemStackUtil.isItemSimilar(item, new CustomItemStack(Material.BUCKET)))) {
-                outputs.add(item);
-            }
-        }
+        List<ItemStack> outputs = null;
         // Merge the original grid directly. Only allocate a second grid when
         // a real substitution occurs. Both merges skip empty slots in order.
         ItemStack[] cardInputs = null;
@@ -124,6 +118,7 @@ public interface RecipeItem extends RecipeDisplayItem {
             if (card != null) {
                 if (cardInputs == null) {
                     cardInputs = Arrays.copyOf(input, input.length, ItemStack[].class);
+                    outputs = filterOutputs(output);
                     cardOutputs = new ArrayList<>(outputs);
                 }
                 replacements++;
@@ -135,12 +130,22 @@ public interface RecipeItem extends RecipeDisplayItem {
         }
 
         ItemStack[] mergedInputs = ItemStackUtil.calMergeItems(input);
-        if (replacements == occupied || (cardOutputs == null ? outputs : cardOutputs).isEmpty()) {
-            this.registerRecipe(seconds, mergedInputs, ItemStackUtil.calMergeItems(output));
-            return;
+        // Most recipes have a single ordinary output and no substitutions.
+        // Keep the same independent copies without building a filtered list.
+        ItemStack[] mergedOutputs;
+        if (cardInputs == null && occupied > 0 && output.length == 1
+                && !ItemStackUtil.isItemNull(output[0]) && output[0].getType() != Material.BUCKET) {
+            mergedOutputs = new ItemStack[]{ItemStackUtil.cloneItem(output[0], output[0].getAmount())};
+        } else {
+            if (outputs == null) {
+                outputs = filterOutputs(output);
+            }
+            if (replacements == occupied || (cardOutputs == null ? outputs : cardOutputs).isEmpty()) {
+                this.registerRecipe(seconds, mergedInputs, ItemStackUtil.calMergeItems(output));
+                return;
+            }
+            mergedOutputs = mergeOutputs(outputs);
         }
-
-        ItemStack[] mergedOutputs = mergeOutputs(outputs);
         // Even without substitutions, both entries are visible by index. Keep their order and
         // independent stacks, but compare and split the ingredients only once during startup.
         ItemStack[] alternateInputs = cardInputs == null ? copyStacks(mergedInputs)
@@ -149,6 +154,17 @@ public interface RecipeItem extends RecipeDisplayItem {
                 : mergeOutputs(cardOutputs);
         this.registerRecipe(seconds, mergedInputs, mergedOutputs);
         this.registerRecipe(seconds, alternateInputs, alternateOutputs);
+    }
+
+    private static List<ItemStack> filterOutputs(ItemStack[] output) {
+        List<ItemStack> outputs = new ArrayList<>(output.length);
+        for (ItemStack item : output) {
+            if (!ItemStackUtil.isItemNull(item) && (item.getType() != Material.BUCKET
+                    || !ItemStackUtil.isItemSimilar(item, new CustomItemStack(Material.BUCKET)))) {
+                outputs.add(item);
+            }
+        }
+        return outputs;
     }
 
     private static ItemStack[] mergeOutputs(List<ItemStack> filtered) {
