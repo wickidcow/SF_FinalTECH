@@ -106,12 +106,16 @@ public interface RecipeItem extends RecipeDisplayItem {
         // a real substitution occurs. Both merges skip empty slots in order.
         ItemStack[] cardInputs = null;
         List<ItemStack> cardOutputs = null;
+        ItemStack firstInput = null;
         int occupied = 0;
         int replacements = 0;
         for (int i = 0; i < input.length; i++) {
             ItemStack item = input[i];
             if (ItemStackUtil.isItemNull(item)) {
                 continue;
+            }
+            if (occupied == 0) {
+                firstInput = item;
             }
             occupied++;
             ReplaceableCard card = RecipeUtil.getReplaceableCard(item);
@@ -129,7 +133,11 @@ public interface RecipeItem extends RecipeDisplayItem {
             }
         }
 
-        ItemStack[] mergedInputs = ItemStackUtil.calMergeItems(input);
+        // The first non-empty slot is cloned as-is by the merge. A sparse grid with
+        // no second ingredient needs neither a list nor a second pass over its slots.
+        ItemStack[] mergedInputs = occupied == 1
+                ? new ItemStack[]{ItemStackUtil.cloneItem(firstInput, firstInput.getAmount())}
+                : ItemStackUtil.calMergeItems(input);
         // Most recipes have a single ordinary output and no substitutions.
         // Keep the same independent copies without building a filtered list.
         ItemStack[] mergedOutputs;

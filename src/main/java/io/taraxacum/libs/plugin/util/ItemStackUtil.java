@@ -318,6 +318,12 @@ public final class ItemStackUtil {
         if (isItemNull(item)) {
             return;
         }
+        // Paper compares the native stack. Legacy's read-only wrapper keeps its
+        // metadata separately, so detach it before comparing and reuse that copy.
+        boolean wrapped = item instanceof ItemStackWrapper;
+        if (wrapped) {
+            item = cloneItem(item);
+        }
         int remaining = item.getAmount();
         Material type = item.getType();
         for (int i = 0; i < merged.size(); i++) {
@@ -338,7 +344,9 @@ public final class ItemStackUtil {
             }
         }
         if (remaining != 0) {
-            merged.add(cloneItem(item, remaining));
+            ItemStack result = wrapped ? item : cloneItem(item);
+            result.setAmount(remaining);
+            merged.add(result);
         }
     }
 

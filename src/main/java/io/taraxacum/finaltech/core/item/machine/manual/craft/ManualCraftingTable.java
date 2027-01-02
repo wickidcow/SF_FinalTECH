@@ -12,10 +12,9 @@ import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.ShapelessRecipe;
 
 import javax.annotation.Nullable;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
-import java.util.List;
 
 public class ManualCraftingTable extends AbstractManualCraftMachine {
     public ManualCraftingTable(ItemGroup itemGroup, SlimefunItemStack item, RecipeType recipeType, ItemStack[] recipe) {
@@ -47,13 +46,14 @@ public class ManualCraftingTable extends AbstractManualCraftMachine {
             return null;
         }
 
-        List<ItemStack> input = new ArrayList<>(choices.size());
+        ItemStack[] input = new ItemStack[choices.size()];
+        int occupied = 0;
         for (RecipeChoice choice : choices) {
             ItemStack item = LegacyRecipeApiCompat.getRepresentativeIngredient(choice);
             if (!ItemStackUtil.isItemNull(item)) {
-                input.add(item);
+                input[occupied++] = item;
             }
         }
-        return ItemStackUtil.getItemArray(input);
+        return occupied == input.length ? input : Arrays.copyOf(input, occupied);
     }
 }

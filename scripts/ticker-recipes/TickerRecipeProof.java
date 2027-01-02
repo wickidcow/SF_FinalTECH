@@ -155,6 +155,26 @@ public final class TickerRecipeProof extends JavaPlugin {
                 throw new IllegalStateException("Recipe merge modified a source slot");
             }
         }
+        var key = new NamespacedKey(this, "stock");
+        var plain = new ItemStack(Material.PAPER, 3);
+        var tagged = new ItemStack(Material.PAPER, 62);
+        tagged.editMeta(meta -> meta.getPersistentDataContainer().set(key, PersistentDataType.LONG, 7L));
+        var extra = tagged.clone();
+        extra.setAmount(5);
+        var view = ItemStackWrapper.wrap(extra);
+        ItemStack[] mixed = {plain, tagged, view};
+        for (var result : new ItemStack[][] {ItemStackUtil.calMergeItems(mixed),
+                ItemStackUtil.calMergeItems(Arrays.asList(mixed)).toArray(ItemStack[]::new)}) {
+            if (result.length != 3 || !result[0].equals(plain)
+                    || !result[1].isSimilar(tagged) || result[1].getAmount() != 64
+                    || !result[2].isSimilar(tagged) || result[2].getAmount() != 3) {
+                throw new AssertionError("Wrapped input merged with plain stock or lost metadata at a split");
+            }
+            result[2].setAmount(1);
+            if (view.getAmount() != 5 || tagged.getAmount() != 62 || extra.getAmount() != 5) {
+                throw new AssertionError("Wrapped merge changed a source item");
+            }
+        }
         getLogger().info("RECIPE_MERGE_PASS distinct components, split counts and independent results");
     }
 
@@ -176,6 +196,21 @@ public final class TickerRecipeProof extends JavaPlugin {
         var different = more.clone();
         different.editMeta(meta -> meta.getPersistentDataContainer().set(key, PersistentDataType.LONG, 1L));
         var product = new ItemStack(Material.BOOK, 3);
+        var view = ItemStackWrapper.wrap(different);
+        var empty = new ItemStack(Material.PAPER);
+        empty.setAmount(0);
+        ItemStack[] single = {new ItemStack(Material.AIR), null, view, null, empty};
+        capture.registerRecipeInCard(7, single, new ItemStack[]{product});
+        if (capture.recipes.size() != 2 || single[2] != view
+                || !Arrays.equals(capture.recipes.getFirst().getInput(), new ItemStack[]{different})
+                || !Arrays.equals(capture.recipes.getLast().getInput(), new ItemStack[]{different})) {
+            throw new AssertionError("Sparse single input lost typed metadata, amount or recipe index");
+        }
+        capture.recipes.getFirst().getInput()[0].setAmount(1);
+        if (view.getAmount() != 5 || !capture.recipes.getLast().getInput()[0].equals(different)) {
+            throw new AssertionError("Sparse card inputs shared a mutable stack");
+        }
+        capture.recipes.clear();
         capture.registerRecipeInCard(7, new ItemStack[]{null, paper, more, different}, new ItemStack[]{product});
         if (capture.recipes.size() != 2) throw new AssertionError("Single output lost its second index");
         var normal = capture.recipes.getFirst();
