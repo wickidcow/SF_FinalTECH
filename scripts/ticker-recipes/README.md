@@ -8,13 +8,17 @@ the same and the normal storage unit gets its default ticker adjustment.
 It also checks the list and array recipe helpers before and after startup.
 Two ordinary stacks must fill one slot and leave the correct remainder.
 An unbreakable variant must keep its own slot, and changes to the results
-must leave all source stacks intact.
+must leave all source stacks intact. A read-only Legacy ingredient with a
+persistent tag must fill the matching tagged stack, leaving plain stock
+untouched. Both merge helpers must retain the tag on the overflow stack.
 
 Require two `CARD_VARIANTS_PASS` messages. A recipe without substitutions
 must still register two independently mutable entries in the same order.
 The probe checks split counts and integer versus long item metadata. It also
 checks the water bucket return, the water card substitution and a single
-bucket recipe that needs no alternate entry.
+bucket recipe that needs no alternate entry. A sparse grid with a single
+read-only ingredient must retain its exact count and metadata in both
+entries, even when one entry is edited.
 
 Advanced recipes must keep typed stock separate, combine exact amounts and
 retain their metadata after the source changes. Both crafting directions must

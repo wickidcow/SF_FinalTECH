@@ -223,12 +223,14 @@ public class RecipeUtil {
      */
     @Nullable
     public static ReplaceableCard getReplaceableCard(@Nullable ItemStack itemStack) {
-        if (ItemStackUtil.isItemNull(itemStack) || ReplaceableCard.getByMaterial(itemStack.getType()) == null) {
+        if (itemStack == null) {
             return null;
         }
-        if (!ItemStackUtil.isItemSimilar(itemStack, new ItemStack(itemStack.getType()))) {
+        Material type = itemStack.getType();
+        ReplaceableCard card = ReplaceableCard.getByMaterial(type);
+        if (card == null || type == Material.AIR || itemStack.getAmount() == 0) {
             return null;
         }
-        return ReplaceableCard.getByMaterial(itemStack.getType());
+        return ItemStackUtil.isItemSimilar(itemStack, new ItemStack(type)) ? card : null;
     }
 }
